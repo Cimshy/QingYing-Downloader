@@ -1,0 +1,74 @@
+name: Build and publish Windows release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: upstream-latest/requirements.txt
+
+      - name: Install backend build dependencies
+        working-directory: upstream-latest
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e '.[browser,server,dev]' pyinstaller
+
+      - name: Test search and download backend
+        working-directory: upstream-latest
+        shell: pwsh
+        run: python -m pytest tests/test_discovery.py tests/test_api_client.py tests/test_progress_display.py -q
+
+      - name: Build backend sidecar
+        working-directory: upstream-latest
+        shell: pwsh
+        run: python -m PyInstaller --noconfirm --clean douyin-dl-sidecar.spec
+
+      - name: Build and test Windows application
+        shell: pwsh
+        run: .\build.ps1
+
+      - name: Create Windows package
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:GITHUB_WORKSPACE 'QingYing-Downloader-2.1.1-win-x64.zip'
+          Compress-Archive -Path '.\dist\QingYing-Downloader\*' -DestinationPath $archive -CompressionLevel Optimal
+          $sha256 = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
+          'ARCHIVE_PATH=' + $archive | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          'ARCHIVE_SHA256=' + $sha256 | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Write-Output ('PACKAGE_SHA256=' + $sha256)
+
+      - name: Publish v2.1.1 release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $notes = @'
+          ## 清影下载器 v2.1.1
+
+          - 支持多链接与作者主页批量下载
+          - 默认优先下载最高画质、无水印视频源
+          - 关键词搜索结果可显示、全选或多选下载
+          - 公开内容无需登录抖音
+          - 改进匿名访客会话、下载重试和失败提示
+
+          下载 Windows x64 压缩包，解压后直接运行 QingYing.exe，无需安装 Python。
+
+          SHA256：__SHA256__
+
+          请仅下载自己发布、已获授权或依法允许保存的内容。
+          '@.Replace('__SHA256__', $env:ARCHIVE_SHA256)
+          gh release create v2.1.1 $env:ARCHIVE_PATH --target main --title '清影下载器 v2.1.1' --notes $notes
