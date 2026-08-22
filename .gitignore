@@ -1,0 +1,31 @@
+# Build and package output
+dist/
+build/
+*.zip
+*.pdb
+*.user
+*.suo
+*.tmp
+
+# Local runtime state and credentials
+.cookies.json
+cookies.json
+config.yml
+*.session
+*.db
+
+# Test downloads and temporary verification files
+tmp/
+test-api-output/
+test-downloads*/
+Downloaded/
+
+# Python generated files and local environments
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.hypothesis/
+
+# Nested repository metadata is copied as ordinary source when publishing
+.git/
