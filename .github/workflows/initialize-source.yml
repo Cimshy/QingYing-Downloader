@@ -1,0 +1,31 @@
+name: Import checked source
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import-source:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Expand source archive
+        run: unzip -o source-payload-2.1.1-clean.zip -d .
+
+      - name: Commit source tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "Cimshy"
+          git config user.email "Cimshy@users.noreply.github.com"
+          git add -- .gitignore app.manifest build.ps1 LICENSE README.md THIRD_PARTY_NOTICES.md licenses src tests upstream-latest
+          if git diff --cached --quiet; then
+            echo "Source tree is already up to date."
+            exit 0
+          fi
+          git commit -m "Import QingYing Downloader 2.1.1 source"
+          git push
